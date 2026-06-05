@@ -1,0 +1,153 @@
+@startuml ER_VolunteerLinkBot_Core_Compact
+' Compact ER — table-level links (readable for thesis)
+' FK details are inside entity boxes; lines connect tables, not individual rows.
+' 5 links to users (not 7): merged help_requests and help_request_reviews roles.
+
+skinparam linetype ortho
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #333333
+}
+
+title ER diagram (core, compact)\nvolunteer_bot — table-level relationships
+
+' ---------- left: help flow ----------
+package "Help requests" {
+  entity "help_requests" as help_requests {
+    * **id** : INTEGER <<PK>>
+    --
+    * **beneficiary_id** : INTEGER <<FK>>
+    helper_user_id : INTEGER <<FK>> <<NULL>>
+    **title** : VARCHAR(255)
+    **status** : VARCHAR <<ENUM>>
+    description : TEXT
+    created_at : TIMESTAMPTZ
+    updated_at : TIMESTAMPTZ
+  }
+
+  entity "help_request_reviews" as help_request_reviews {
+    * **id** : INTEGER <<PK>>
+    --
+    * **help_request_id** : INTEGER <<FK>> <<UK>>
+    * **reviewer_user_id** : INTEGER <<FK>>
+    * **reviewed_user_id** : INTEGER <<FK>>
+    **is_positive** : BOOLEAN
+    comment : TEXT
+    created_at : TIMESTAMPTZ
+  }
+
+  entity "rating_ledger" as rating_ledger {
+    * **id** : INTEGER <<PK>>
+    --
+    * **user_id** : INTEGER <<FK>>
+    **delta** : INTEGER
+    **reason** : VARCHAR(64)
+    ref_type : VARCHAR(32)
+    ref_id : INTEGER
+    created_at : TIMESTAMPTZ
+  }
+}
+
+' ---------- center ----------
+entity "users" as users {
+  * **id** : INTEGER <<PK>>
+  --
+  **telegram_id** : BIGINT <<UK>>
+  display_name : VARCHAR(255)
+  phone : VARCHAR(32)
+  district : VARCHAR(128)
+  account_kind : VARCHAR <<ENUM>>
+  registration_complete : BOOLEAN
+  consent_at : TIMESTAMPTZ
+}
+
+' ---------- right: events flow ----------
+package "Events & shifts" {
+  entity "organizations" as organizations {
+    * **id** : INTEGER <<PK>>
+    --
+    **name** : VARCHAR(255)
+    **slug** : VARCHAR(64) <<UK>>
+    created_at : TIMESTAMPTZ
+  }
+
+  entity "event_types" as event_types {
+    * **id** : INTEGER <<PK>>
+    --
+    **name** : VARCHAR(128)
+    **slug** : VARCHAR(64) <<UK>>
+  }
+
+  entity "events" as events {
+    * **id** : INTEGER <<PK>>
+    --
+    * **organization_id** : INTEGER <<FK>>
+    * **coordinator_user_id** : INTEGER <<FK>>
+    event_type_id : INTEGER <<FK>> <<NULL>>
+    **title** : VARCHAR(255)
+    **status** : VARCHAR <<ENUM>>
+    description : TEXT
+    location_text : VARCHAR(512)
+    created_at : TIMESTAMPTZ
+  }
+
+  entity "event_slots" as event_slots {
+    * **id** : INTEGER <<PK>>
+    --
+    * **event_id** : INTEGER <<FK>>
+    **starts_at** : TIMESTAMPTZ
+    **ends_at** : TIMESTAMPTZ
+    **quota** : INTEGER
+    signup_deadline_at : TIMESTAMPTZ
+  }
+
+  entity "registrations" as registrations {
+    * **id** : INTEGER <<PK>>
+    --
+    * **slot_id** : INTEGER <<FK>>
+    * **user_id** : INTEGER <<FK>>
+    **status** : VARCHAR <<ENUM>>
+    waitlist_rank : INTEGER
+    registered_at : TIMESTAMPTZ
+  }
+}
+
+' ========== Table-level relationships (no labels on lines) ==========
+
+help_requests }o--|| users
+help_request_reviews }o--|| users
+rating_ledger }o--|| users
+
+help_requests ||--o| help_request_reviews
+
+organizations ||--o{ events
+event_types ||--o{ events
+users ||--o{ events
+
+events ||--o{ event_slots
+event_slots ||--o{ registrations
+registrations }o--|| users
+
+legend bottom
+  |= Lines to **users** (5) |= FK fields in child table |
+  | help_requests | beneficiary_id, helper_user_id |
+  | help_request_reviews | reviewer_user_id, reviewed_user_id |
+  | rating_ledger | user_id |
+  | events | coordinator_user_id |
+  | registrations | user_id |
+  --
+  |= Symbol |= Meaning |
+  | <<PK>> <<FK>> <<UK>> | Keys |
+  | \|\|--o{ | One to zero-or-many |
+  | \|\|--o\| | One to zero-or-one |
+  | }o--\|\| | Many to one (child → parent) |
+endlegend
+
+note as N1
+  **Compact view:** one line per child table → users.
+  Optional helper: help_requests.helper_user_id NULL.
+  One review per request: help_request_id UK.
+  UNIQUE(registrations.slot_id, user_id).
+end note
+
+@enduml

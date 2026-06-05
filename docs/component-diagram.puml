@@ -1,0 +1,117 @@
+@startuml VolunteerLinkBot_Components
+' Диаграмма компонентов (рис. 5) — многослойная архитектура Telegram-бота
+' Стиль: как учебный пример с main.py, handlers, keyboards, database
+
+skinparam componentStyle rectangle
+skinparam packageStyle rectangle
+skinparam linetype ortho
+
+title Component diagram — VolunteerLinkBot
+
+actor "Пользователь\nTelegram" as Client
+
+database "PostgreSQL\n(volunteer_bot)" as PG
+
+cloud "Telegram API" as TG
+
+package "VolunteerLinkBot" as Bot {
+
+  component "main.py\n(точка входа)" as Main {
+    note right of Main
+      • Bot + Dispatcher
+      • bootstrap admins/catalog
+      • setup_bot_commands
+      • APScheduler (45 c)
+      • start_polling
+    end note
+  }
+
+  package "core" as Core {
+
+    component "config.py" as Config
+
+    component "handlers\n(роутеры aiogram)" as Handlers {
+      portin " "
+      [common.py]
+      [registration.py]
+      [helpdesk.py]
+      [volunteer.py]
+      [coordinator.py]
+      [admin.py]
+      [profile_settings.py]
+      [delete_profile.py]
+      [menus.py]
+    }
+
+    component "keyboards" as KB {
+      [reply_menus.py]
+      [inline / __init__.py]
+    }
+
+    component "states.py\n(FSM)" as States
+
+    component "middlewares" as MW {
+      [db.py]
+      [throttling.py]
+    }
+
+    component "services\n(бизнес-логика)" as Svc {
+      [user_service.py]
+      [help_request_service.py]
+      [registration_service.py]
+      [event_service.py]
+      [review_service.py]
+      [rating_service.py]
+      [notification_service.py]
+      [bootstrap_catalog.py]
+      [validation.py]
+    }
+
+    component "models\n(SQLAlchemy ORM)" as Models {
+      [tables.py]
+      [enums.py]
+    }
+
+    component "db" as DBLayer {
+      [session.py]
+      [base.py]
+    }
+
+    component "workers" as Workers {
+      [notifications.py]
+    }
+  }
+}
+
+' --- внешние связи ---
+Client --> TG : HTTPS
+TG <..> Handlers : updates /\nresponses
+
+Main ..> Config : <<use>>
+Main ..> Handlers : register\nrouters
+Main ..> MW : register\nmiddleware
+Main ..> Workers : schedule job
+Main ..> DBLayer : bootstrap
+Main ..> Svc : bootstrap_catalog
+
+Handlers ..> KB : <<use>>
+Handlers ..> States : <<use>>
+Handlers ..> Svc : <<use>>
+
+Svc ..> Models : <<use>>
+Svc ..> DBLayer : <<use>>
+MW ..> DBLayer : AsyncSession\nper update
+
+Models ..> DBLayer : <<use>>
+DBLayer --> PG : asyncpg\nSQLAlchemy
+
+Workers ..> Svc : <<use>>
+Workers ..> DBLayer : <<use>>
+Workers ..> TG : sendMessage
+
+legend bottom
+  |--| Зависимость (<<use>>)
+  |o--| Взаимодействие с внешней системой
+endlegend
+
+@enduml

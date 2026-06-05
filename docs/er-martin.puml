@@ -1,0 +1,292 @@
+@startuml ER_VolunteerLinkBot_Martin
+' Модель «сущность — связь» (нотация Дж. Мартина / Information Engineering, IDEF1X)
+' Условные обозначения в атрибутах:
+'   * — первичный ключ (PK)
+'   (FK) — внешний ключ
+' Сплошная линия — несущая связь (независимый PK у дочерней сущности)
+' Жирная/зависимая сущность в IDEF1X — ассоциативные с составным PK (user_skills, slot_skill_requirements)
+
+skinparam linetype ortho
+skinparam entity {
+  BackgroundColor #F8F8F8
+  BorderColor #333333
+}
+
+title ER-модель БД VolunteerLinkBot\n(нотация Information Engineering / Дж. Мартин)
+
+' ===================== СПРАВОЧНИКИ =====================
+
+entity "ОРГАНИЗАЦИЯ\n(organizations)" as org {
+  * id : INTEGER <<PK>>
+  --
+  name : VARCHAR(255)
+  slug : VARCHAR(64) <<UK>>
+  created_at : TIMESTAMPTZ
+}
+
+entity "ТИП_СОБЫТИЯ\n(event_types)" as etype {
+  * id : INTEGER <<PK>>
+  --
+  name : VARCHAR(128)
+  slug : VARCHAR(64) <<UK>>
+}
+
+entity "НАВЫК\n(skills)" as skill {
+  * id : INTEGER <<PK>>
+  --
+  name : VARCHAR(128) <<UK>>
+}
+
+' ===================== ПОЛЬЗОВАТЕЛИ =====================
+
+entity "ПОЛЬЗОВАТЕЛЬ\n(users)" as user {
+  * id : INTEGER <<PK>>
+  --
+  telegram_id : BIGINT <<UK>>
+  username : VARCHAR(64)
+  display_name : VARCHAR(255)
+  phone : VARCHAR(32)
+  district : VARCHAR(128)
+  account_kind : ENUM
+  registration_complete : BOOLEAN
+  profile_status : ENUM
+  consent_at : TIMESTAMPTZ
+  notification_settings : JSONB
+  level_notified_up_to : INTEGER
+  tutorial_seen : BOOLEAN
+  created_at : TIMESTAMPTZ
+  updated_at : TIMESTAMPTZ
+}
+
+entity "РОЛЬ_ПОЛЬЗОВАТЕЛЯ\n(user_roles)" as urole {
+  * id : INTEGER <<PK>>
+  --
+  * user_id : INTEGER <<FK>>
+  role : ENUM
+  organization_id : INTEGER <<FK>> NULL
+}
+
+entity "НАВЫК_ПОЛЬЗОВАТЕЛЯ\n(user_skills)" as uskill {
+  * user_id : INTEGER <<PK,FK>>
+  * skill_id : INTEGER <<PK,FK>>
+}
+
+entity "ПОДПИСКА_НА_ТИП_СОБЫТИЯ\n(user_event_subscriptions)" as sub {
+  * id : INTEGER <<PK>>
+  --
+  user_id : INTEGER <<FK>>
+  event_type_id : INTEGER <<FK>> NULL
+  district : VARCHAR(128)
+}
+
+' ===================== ЗАЯВКИ НА ПОМОЩЬ =====================
+
+entity "ЗАЯВКА_НА_ПОМОЩЬ\n(help_requests)" as hreq {
+  * id : INTEGER <<PK>>
+  --
+  beneficiary_id : INTEGER <<FK>>
+  helper_user_id : INTEGER <<FK>> NULL
+  title : VARCHAR(255)
+  description : TEXT
+  status : ENUM
+  created_at : TIMESTAMPTZ
+  updated_at : TIMESTAMPTZ
+}
+
+entity "ОТЗЫВ_ПО_ЗАЯВКЕ\n(help_request_reviews)" as hrev {
+  * id : INTEGER <<PK>>
+  --
+  help_request_id : INTEGER <<FK>> <<UK>>
+  reviewer_user_id : INTEGER <<FK>>
+  reviewed_user_id : INTEGER <<FK>>
+  is_positive : BOOLEAN
+  comment : TEXT
+  created_at : TIMESTAMPTZ
+}
+
+' ===================== СОБЫТИЯ И СМЕНЫ =====================
+
+entity "СОБЫТИЕ\n(events)" as event {
+  * id : INTEGER <<PK>>
+  --
+  organization_id : INTEGER <<FK>>
+  coordinator_user_id : INTEGER <<FK>>
+  event_type_id : INTEGER <<FK>> NULL
+  title : VARCHAR(255)
+  description : TEXT
+  location_text : VARCHAR(512)
+  archived : BOOLEAN
+  location_lat : FLOAT
+  location_lon : FLOAT
+  status : ENUM
+  created_at : TIMESTAMPTZ
+}
+
+entity "СМЕНА\n(event_slots)" as slot {
+  * id : INTEGER <<PK>>
+  --
+  event_id : INTEGER <<FK>>
+  starts_at : TIMESTAMPTZ
+  ends_at : TIMESTAMPTZ
+  quota : INTEGER
+  signup_deadline_at : TIMESTAMPTZ
+  checkin_opens_at : TIMESTAMPTZ
+  checkin_closes_at : TIMESTAMPTZ
+  checkin_code : VARCHAR(16)
+}
+
+entity "ТРЕБОВАНИЕ_НАВЫКА_К_СМЕНЕ\n(slot_skill_requirements)" as sskill {
+  * slot_id : INTEGER <<PK,FK>>
+  * skill_id : INTEGER <<PK,FK>>
+  --
+  is_strict : BOOLEAN
+}
+
+entity "ЗАПИСЬ_НА_СМЕНУ\n(registrations)" as reg {
+  * id : INTEGER <<PK>>
+  --
+  slot_id : INTEGER <<FK>>
+  user_id : INTEGER <<FK>>
+  status : ENUM
+  waitlist_rank : INTEGER
+  registered_at : TIMESTAMPTZ
+  cancelled_at : TIMESTAMPTZ
+  is_late_cancel : BOOLEAN
+  waitlist_offer_deadline : TIMESTAMPTZ
+}
+
+entity "ЧЕКИН\n(check_ins)" as cin {
+  * id : INTEGER <<PK>>
+  --
+  slot_id : INTEGER <<FK>>
+  user_id : INTEGER <<FK>>
+  checked_in_at : TIMESTAMPTZ
+  checked_out_at : TIMESTAMPTZ
+}
+
+entity "ОТЗЫВ_ПО_СМЕНЕ\n(shift_reviews)" as srev {
+  * id : INTEGER <<PK>>
+  --
+  user_id : INTEGER <<FK>>
+  slot_id : INTEGER <<FK>>
+  stars : INTEGER
+  comment : TEXT
+  created_at : TIMESTAMPTZ
+}
+
+entity "ОТЧЁТ_ПО_СМЕНЕ\n(slot_reports)" as srep {
+  * id : INTEGER <<PK>>
+  --
+  slot_id : INTEGER <<FK>> <<UK>>
+  coordinator_user_id : INTEGER <<FK>>
+  notes : TEXT
+  had_incident : BOOLEAN
+  created_at : TIMESTAMPTZ
+}
+
+entity "ВЛОЖЕНИЕ_ОТЧЁТА\n(report_attachments)" as ratt {
+  * id : INTEGER <<PK>>
+  --
+  report_id : INTEGER <<FK>>
+  telegram_file_id : VARCHAR(256)
+}
+
+' ===================== РЕЙТИНГ И СЛУЖЕБНЫЕ =====================
+
+entity "НАЧИСЛЕНИЕ_БАЛЛОВ\n(rating_ledger)" as rating {
+  * id : INTEGER <<PK>>
+  --
+  user_id : INTEGER <<FK>>
+  delta : INTEGER
+  reason : VARCHAR(64)
+  ref_type : VARCHAR(32)
+  ref_id : INTEGER
+  created_at : TIMESTAMPTZ
+}
+
+entity "УВЕДОМЛЕНИЕ\n(notification_jobs)" as notif {
+  * id : INTEGER <<PK>>
+  --
+  user_id : INTEGER <<FK>>
+  chat_id : BIGINT
+  kind : ENUM
+  payload : JSONB
+  scheduled_at : TIMESTAMPTZ
+  sent_at : TIMESTAMPTZ
+  status : ENUM
+}
+
+entity "РАССЫЛКА\n(broadcasts)" as bc {
+  * id : INTEGER <<PK>>
+  --
+  created_by_user_id : INTEGER <<FK>>
+  filter_snapshot : JSONB
+  message_text : TEXT
+  recipient_count : INTEGER
+  created_at : TIMESTAMPTZ
+}
+
+entity "ЖУРНАЛ_АУДИТА\n(audit_logs)" as audit {
+  * id : INTEGER <<PK>>
+  --
+  actor_user_id : INTEGER <<FK>> NULL
+  action : VARCHAR(128)
+  entity_type : VARCHAR(64)
+  entity_id : INTEGER
+  details : JSONB
+  created_at : TIMESTAMPTZ
+}
+
+' ===================== СВЯЗИ (кардинальность) =====================
+
+org ||--o{ event : "проводит"
+org ||--o{ urole : "привязка роли"
+etype ||--o{ event : "классифицирует"
+etype ||--o{ sub : "фильтр подписки"
+
+user ||--o{ urole : "имеет"
+user ||--o{ uskill : ""
+skill ||--o{ uskill : ""
+user ||--o{ sub : "подписан"
+user ||--o{ hreq : "создаёт\n(beneficiary)"
+user ||--o{ hreq : "выполняет\n(helper)"
+user ||--o{ hrev : "оставляет\n(reviewer)"
+user ||--o{ hrev : "оценивается\n(reviewed)"
+user ||--o{ event : "координирует"
+user ||--o{ reg : "записывается"
+user ||--o{ cin : "отмечается"
+user ||--o{ srev : "оценивает смену"
+user ||--o{ srep : "оформляет отчёт"
+user ||--o{ rating : "получает баллы"
+user ||--o{ notif : "получает"
+user ||--o{ bc : "создаёт"
+user ||--o{ audit : "инициирует"
+
+hreq ||--o| hrev : "имеет отзыв\n(0..1)"
+
+event ||--o{ slot : "содержит смены"
+slot ||--o{ sskill : ""
+skill ||--o{ sskill : ""
+slot ||--o{ reg : "записи"
+slot ||--o{ cin : "чекины"
+slot ||--o| srep : "отчёт\n(0..1)"
+slot ||--o{ srev : "отзывы"
+
+srep ||--o{ ratt : "вложения"
+
+legend right
+  |= Обозначение |= Смысл |
+  | * | Первичный ключ |
+  | (FK) | Внешний ключ |
+  | <<UK>> | Уникальное ограничение |
+  | ||--o{ | 1 ко многим (обяз./опц.) |
+  | ||--o\| | 1 к 0..1 |
+  | Составной PK | Ассоциативная сущность (Мартин) |
+endlegend
+
+note bottom of cin
+  Таблица сохранена в БД;
+  чек-ин в UI бота отключён.
+end note
+
+@enduml

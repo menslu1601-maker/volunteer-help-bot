@@ -1,0 +1,154 @@
+@startuml ER_VolunteerLinkBot_Core
+' Core ER model — Crow's Foot / James Martin (Information Engineering)
+' Table and column names match PostgreSQL (SQLAlchemy models in app/models/tables.py)
+
+skinparam linetype ortho
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #333333
+}
+
+title ER diagram (core) — volunteer_bot database\nhelp requests, users, events & shifts
+
+entity "users" as users {
+  * **id** : INTEGER <<PK>>
+  --
+  **telegram_id** : BIGINT <<UK>>
+  username : VARCHAR(64)
+  display_name : VARCHAR(255)
+  phone : VARCHAR(32)
+  district : VARCHAR(128)
+  account_kind : VARCHAR <<ENUM>>
+  registration_complete : BOOLEAN
+  profile_status : VARCHAR <<ENUM>>
+  consent_at : TIMESTAMPTZ
+  created_at : TIMESTAMPTZ
+  updated_at : TIMESTAMPTZ
+}
+
+entity "organizations" as organizations {
+  * **id** : INTEGER <<PK>>
+  --
+  **name** : VARCHAR(255)
+  **slug** : VARCHAR(64) <<UK>>
+  created_at : TIMESTAMPTZ
+}
+
+entity "event_types" as event_types {
+  * **id** : INTEGER <<PK>>
+  --
+  **name** : VARCHAR(128)
+  **slug** : VARCHAR(64) <<UK>>
+}
+
+entity "help_requests" as help_requests {
+  * **id** : INTEGER <<PK>>
+  --
+  * **beneficiary_id** : INTEGER <<FK>>
+  helper_user_id : INTEGER <<FK>> <<NULL>>
+  **title** : VARCHAR(255)
+  description : TEXT
+  **status** : VARCHAR <<ENUM>>
+  created_at : TIMESTAMPTZ
+  updated_at : TIMESTAMPTZ
+}
+
+entity "help_request_reviews" as help_request_reviews {
+  * **id** : INTEGER <<PK>>
+  --
+  * **help_request_id** : INTEGER <<FK>> <<UK>>
+  * **reviewer_user_id** : INTEGER <<FK>>
+  * **reviewed_user_id** : INTEGER <<FK>>
+  **is_positive** : BOOLEAN
+  comment : TEXT
+  created_at : TIMESTAMPTZ
+}
+
+entity "events" as events {
+  * **id** : INTEGER <<PK>>
+  --
+  * **organization_id** : INTEGER <<FK>>
+  * **coordinator_user_id** : INTEGER <<FK>>
+  event_type_id : INTEGER <<FK>> <<NULL>>
+  **title** : VARCHAR(255)
+  description : TEXT
+  location_text : VARCHAR(512)
+  **status** : VARCHAR <<ENUM>>
+  archived : BOOLEAN
+  created_at : TIMESTAMPTZ
+}
+
+entity "event_slots" as event_slots {
+  * **id** : INTEGER <<PK>>
+  --
+  * **event_id** : INTEGER <<FK>>
+  **starts_at** : TIMESTAMPTZ
+  **ends_at** : TIMESTAMPTZ
+  **quota** : INTEGER
+  signup_deadline_at : TIMESTAMPTZ
+}
+
+entity "registrations" as registrations {
+  * **id** : INTEGER <<PK>>
+  --
+  * **slot_id** : INTEGER <<FK>>
+  * **user_id** : INTEGER <<FK>>
+  **status** : VARCHAR <<ENUM>>
+  waitlist_rank : INTEGER
+  registered_at : TIMESTAMPTZ
+}
+
+entity "rating_ledger" as rating_ledger {
+  * **id** : INTEGER <<PK>>
+  --
+  * **user_id** : INTEGER <<FK>>
+  **delta** : INTEGER
+  **reason** : VARCHAR(64)
+  ref_type : VARCHAR(32)
+  ref_id : INTEGER
+  created_at : TIMESTAMPTZ
+}
+
+' --- help_requests (like reservations in example 1) ---
+
+users ||--o{ help_requests
+users ||--o{ help_requests
+
+help_requests ||--o| help_request_reviews
+
+users ||--o{ help_request_reviews
+users ||--o{ help_request_reviews
+
+' --- events & shifts ---
+
+organizations ||--o{ events
+event_types ||--o{ events
+users ||--o{ events
+
+events ||--o{ event_slots
+event_slots ||--o{ registrations
+users ||--o{ registrations
+
+users ||--o{ rating_ledger
+
+legend right
+  |= Symbol |= Meaning |
+  | <<PK>> | Primary key |
+  | <<FK>> | Foreign key |
+  | <<UK>> | Unique |
+  | <<NULL>> | Nullable column |
+  | \|\|--o{ | One to zero-or-many |
+  | \|\|--o\| | One to zero-or-one |
+  | **bold** | NOT NULL in DB |
+endlegend
+
+note bottom of help_requests
+  Two FK to **users**: beneficiary_id (required),
+  helper_user_id (optional, set when taken).
+end note
+
+note bottom of registrations
+  UNIQUE (slot_id, user_id)
+end note
+
+@enduml

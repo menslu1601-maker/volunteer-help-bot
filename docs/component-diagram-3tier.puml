@@ -1,0 +1,58 @@
+@startuml VolunteerLinkBot_3Tier
+' Рис. 7 — три уровня (как Frontend / Backend / Сервер БД)
+
+skinparam componentStyle rectangle
+skinparam nodesep 40
+skinparam ranksep 50
+
+title Application architecture (3 tiers)\nVolunteerLinkBot
+
+node "Клиентский уровень" as FE {
+  component "Telegram-клиент\n(пользователь)" as TGClient
+  component "Telegram Bot API\n(транспорт)" as TGAPI
+}
+
+node "Уровень приложения\n(Backend)" as BE {
+  component "main.py" as Main
+  component "Routes\n(handlers)" as Routes {
+    [common]
+    [helpdesk]
+    [volunteer]
+    [coordinator]
+    [admin]
+  }
+  component "Middleware" as MW {
+    [DbSession]
+    [Throttling]
+  }
+  component "Services\n(бизнес-логика)" as Svc
+  component "Models (ORM)" as ORM
+  component "Workers\n(scheduler)" as Jobs
+}
+
+node "Сервер БД" as DBNode {
+  component "PostgreSQL" as PG
+  database "База данных\nvolunteer_bot" as DB
+}
+
+TGClient --> TGAPI : HTTPS
+TGAPI <--> Routes : polling /\nsendMessage
+
+Main ..> Routes
+Main ..> MW
+Main ..> Jobs
+Main ..> ORM
+
+Routes ..> Svc
+Routes ..> MW
+Svc ..> ORM
+Jobs ..> Svc
+ORM --> PG : SQL\n(asyncpg)
+PG ..> DB
+
+note right of BE
+  Нет Web-клиента, DRF, JWT.
+  Идентификация: telegram_id.
+end note
+
+@enduml

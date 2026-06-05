@@ -1,0 +1,64 @@
+@startuml VolunteerLinkBot_UseCase_Simple
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+skinparam usecase {
+  BackgroundColor #FEFECE
+  BorderColor #333333
+}
+
+title Диаграмма вариантов использования (упрощённая)\nTelegram-бот координации волонтёров
+
+actor "Неавторизованный\nпользователь" as Guest
+actor "Нуждающийся" as Beneficiary
+actor "Помощник" as Helper
+actor "Администратор" as Admin
+
+rectangle "VolunteerLinkBot" {
+
+  usecase "Зарегистрироваться\nв сервисе" as UC_Reg
+
+  usecase "Создать заявку\nна помощь" as UC_NewReq
+  usecase "Просмотреть\nсвои заявки" as UC_MyReq
+
+  usecase "Просмотреть\nоткрытые заявки" as UC_OpenReq
+  usecase "Взять заявку\nв работу" as UC_TakeReq
+
+  usecase "Просмотреть\nсмены" as UC_Slots
+  usecase "Записаться на смену" as UC_RegSlot
+
+  usecase "Управлять событиями\nи сменами" as UC_Events
+  usecase "Просмотреть\nстатистику" as UC_Stats
+  usecase "Создать экстренную\nзаявку" as UC_Emergency
+
+  usecase "Редактировать\nпрофиль" as UC_EditProf
+}
+
+Guest --> UC_Reg
+
+Beneficiary --> UC_NewReq
+Beneficiary --> UC_MyReq
+Beneficiary --> UC_EditProf
+
+Helper --> UC_OpenReq
+Helper --> UC_TakeReq
+Helper --> UC_Slots
+Helper --> UC_RegSlot
+Helper --> UC_EditProf
+
+Admin --> UC_Events
+Admin --> UC_Stats
+Admin --> UC_Emergency
+Admin --> UC_EditProf
+
+Admin -|> Helper
+
+UC_RegSlot ..> UC_Slots : <<extend>>
+UC_Stats ..> UC_Events : <<extend>>
+
+note bottom of UC_TakeReq
+  Система автоматически показывает помощнику
+  контакты автора заявки.
+end note
+
+@enduml

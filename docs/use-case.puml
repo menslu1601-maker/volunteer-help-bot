@@ -1,0 +1,129 @@
+@startuml VolunteerLinkBot_UseCase
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+skinparam usecase {
+  BackgroundColor #FEFECE
+  BorderColor #333333
+}
+
+title Диаграмма вариантов использования (UML)\nTelegram-бот координации волонтёров
+
+' Акторы — внешние сущности, инициирующие сценарии.
+' Овалы — цели актора, которые система выполняет для него (не внутренние шаги системы).
+
+actor "Неавторизованный\nпользователь" as Guest
+actor "Нуждающийся" as Beneficiary
+actor "Помощник" as Helper
+actor "Администратор" as Admin
+
+rectangle "VolunteerLinkBot" {
+
+  ' --- Онбординг ---
+  usecase "Запустить бота" as UC_Start
+  usecase "Выбрать роль" as UC_Role
+  usecase "Принять согласие\nна обработку ПДн" as UC_Consent
+  usecase "Зарегистрировать профиль" as UC_Reg
+
+  ' --- Справка (любой после входа) ---
+  usecase "Получить справку\nи инструкцию" as UC_Help
+
+  ' --- Заявки: нуждающийся ---
+  usecase "Создать заявку\nна помощь" as UC_NewReq
+  usecase "Ввести описание\nзаявки" as UC_ReqDesc
+  usecase "Просмотреть\nсвои заявки" as UC_MyReq
+  usecase "Отменить заявку" as UC_CancelReq
+  usecase "Отметить заявку\nвыполненной" as UC_FulfillBen
+  usecase "Оценить помощника" as UC_Review
+
+  ' --- Заявки: помощник ---
+  usecase "Просмотреть\nоткрытые заявки" as UC_OpenReq
+  usecase "Взять заявку\nв работу" as UC_TakeReq
+  usecase "Отметить выполнение\nвзятой заявки" as UC_FulfillHlp
+
+  ' --- Личный кабинет ---
+  usecase "Просмотреть\nличный кабинет" as UC_Cabinet
+  usecase "Изменить данные\nпрофиля" as UC_EditProf
+  usecase "Настроить\nуведомления" as UC_Notify
+  usecase "Удалить профиль" as UC_Delete
+
+  ' --- Смены (помощник) ---
+  usecase "Просмотреть\nдоступные смены" as UC_Slots
+  usecase "Записаться на смену" as UC_RegSlot
+  usecase "Отменить запись\nна смену" as UC_CancelSlot
+
+  ' --- Администрирование ---
+  usecase "Управлять событиями" as UC_Events
+  usecase "Управлять сменами\nсобытия" as UC_SlotsMgmt
+  usecase "Управлять записями\nволонтёров на смену" as UC_SlotRegs
+  usecase "Просмотреть статистику\nпо событию" as UC_Stats
+  usecase "Экспортировать\nсводную статистику" as UC_Export
+  usecase "Создать экстренную\nзаявку" as UC_Emergency
+}
+
+' ========== Ассоциации актор → вариант использования ==========
+
+Guest --> UC_Start
+Guest --> UC_Role
+Guest --> UC_Consent
+Guest --> UC_Reg
+
+Beneficiary --> UC_Help
+Beneficiary --> UC_NewReq
+Beneficiary --> UC_MyReq
+Beneficiary --> UC_CancelReq
+Beneficiary --> UC_FulfillBen
+Beneficiary --> UC_Cabinet
+Beneficiary --> UC_Delete
+
+Helper --> UC_Help
+Helper --> UC_OpenReq
+Helper --> UC_TakeReq
+Helper --> UC_FulfillHlp
+Helper --> UC_Slots
+Helper --> UC_RegSlot
+Helper --> UC_CancelSlot
+Helper --> UC_Cabinet
+Helper --> UC_Delete
+
+Admin --> UC_Events
+Admin --> UC_SlotsMgmt
+Admin --> UC_SlotRegs
+Admin --> UC_Stats
+Admin --> UC_Export
+Admin --> UC_Emergency
+Admin --> UC_Cabinet
+Admin --> UC_EditProf
+
+Admin -|> Helper
+
+' ========== <<include>> — обязательная часть сценария (тот же актор) ==========
+' Стрелка: от базового варианта к включаемому.
+
+UC_NewReq ..> UC_ReqDesc : <<include>>
+
+' ========== <<extend>> — опциональное расширение при условии ==========
+' Стрелка: от расширяющего варианта к базовому.
+
+UC_Review ..> UC_FulfillBen : <<extend>>
+
+UC_EditProf ..> UC_Cabinet : <<extend>>
+UC_Notify ..> UC_Cabinet : <<extend>>
+
+UC_RegSlot ..> UC_Slots : <<extend>>
+UC_CancelSlot ..> UC_RegSlot : <<extend>>
+
+UC_SlotsMgmt ..> UC_Events : <<extend>>
+UC_SlotRegs ..> UC_SlotsMgmt : <<extend>>
+UC_Stats ..> UC_Events : <<extend>>
+
+note right of UC_TakeReq
+  При успешном взятии заявки система
+  автоматически отправляет помощнику
+  контакты автора (имя, Telegram ID,
+  username, телефон). Отдельный овал
+  на диаграмме не нужен — это реализация
+  варианта «Взять заявку в работу».
+end note
+
+@enduml

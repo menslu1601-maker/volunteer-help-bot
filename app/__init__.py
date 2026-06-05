@@ -1,0 +1,1 @@
+"""Volunteer coordination Telegram bot."""

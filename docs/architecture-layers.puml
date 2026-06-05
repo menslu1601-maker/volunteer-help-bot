@@ -1,0 +1,51 @@
+@startuml VolunteerLinkBot_Layers
+' Рис. 6 (аналог MVT) — слои Model / Logic / Presentation
+
+skinparam rectangle {
+  BackgroundColor #E8F4FC
+  BorderColor #333
+}
+
+title Layered architecture (MVT analogy)\nVolunteerLinkBot
+
+rectangle "Presentation\n(Template analogy)" as Pres {
+  card "**keyboards**" as KB
+  card "**handlers**\n(commands, callbacks)" as H
+  card "**states.py**\n(FSM)" as ST
+}
+
+rectangle "Business logic\n(View analogy)" as Logic {
+  card "**services**" as SVC
+  card "**validation**" as VAL
+  card "**workers**\n(notifications)" as W
+}
+
+rectangle "Data\n(Model analogy)" as Data {
+  card "**models**\n(SQLAlchemy ORM)" as M
+  card "**db / session**" as DB
+}
+
+database "PostgreSQL" as PG
+
+actor "User\nTelegram app" as U
+cloud "Telegram API" as API
+
+U --> API
+API <--> H : messages /\nupdates
+H --> KB
+H --> ST
+H --> SVC : call
+SVC --> VAL
+SVC --> M
+W --> SVC
+W --> DB
+M --> DB
+DB --> PG
+
+note bottom of Pres
+  No HTML templates —
+  UI = Telegram messages
+  and keyboards.
+end note
+
+@enduml
